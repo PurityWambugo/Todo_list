@@ -1,103 +1,158 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";// React hook for local state management
+import {
+  useGetTodosQuery,
+  useAddTodoMutation,
+  useUpdateTodoMutation,
+  useDeleteTodoMutation,
+} from "@/features/api/todosApi";// RTKQ hooks for API interactions
+import { useDispatch, useSelector } from "react-redux";
+import { selectFilter, setFilter } from "../features/uiSlice";// Redux slice for UI state (filter) set filter creates an action to change the filter state.
+import type { RootState } from "../store/store";
 
-export default function Home() {
+export default function Page() {
+  const { data: todos = [], isLoading, isError } = useGetTodosQuery();// RTKQ hook to fetch todos from the API -are tou loading or is there an error.
+
+  // RTKQ hooks for mutations
+  const [addTodo] = useAddTodoMutation();//returns an array where the first element is the trigger function to call the mutation.
+  const [updateTodo] = useUpdateTodoMutation();
+  const [deleteTodo] = useDeleteTodoMutation();
+
+  // creates an empty string state(title) for the new todo title setTitle is the function to update it
+  const [title, setTitle] = useState("");
+
+  // editing state
+  const [editingId, setEditingId] = useState<number | null>(null);//id of the todo being edited, or null if none
+  const [editingTitle, setEditingTitle] = useState("");//temporary title while editing
+
+  // Redux state and dispatch
+  const filter = useSelector((s: RootState) => selectFilter(s));//get the current filter state from Redux store
+  const dispatch = useDispatch();//get the dispatch function to send actions to the Redux store
+
+  // derived list that creates new array, shows based on filter state (all, active, completed)  
+  const filtered = todos.filter((t) =>
+    filter === "all" ? true : filter === "completed" ? t.completed : !t.completed
+  );
+
+  //Event handlers
+      // Add
+  const handleAdd = async () => {
+    if (!title.trim()) return;
+    // optimistic handled in onQueryStarted
+    await addTodo({ title: title.trim() });
+    setTitle("");
+  };
+
+    // Toggle (completed)   
+  const handleToggle = async (id: number, current: boolean) => {
+    await updateTodo({ id, completed: !current });
+  };
+
+    // Start Edit 
+  const handleStartEdit = (id: number, currentTitle: string) => {
+    setEditingId(id);
+    setEditingTitle(currentTitle);
+  };
+
+    // Save Edit
+  const handleSaveEdit = async () => {
+    if (!editingTitle.trim() || editingId == null) {
+      setEditingId(null);
+      setEditingTitle("");
+      return;
+    }
+    await updateTodo({ id: editingId, title: editingTitle.trim() });
+    setEditingId(null);
+    setEditingTitle("");
+  };
+
+    // Delete
+  const handleDelete = async (id: number) => {
+    await deleteTodo(id);
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="max-w-2xl mx-auto p-6 space-y-4 font-sans bg-gray-50 rounded-lg shadow-lg">
+      <h1 className="text-4xl font-bold text-gray-800 text-center pb-4" >Todo List </h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      {/* Add */}
+      <div className="flex gap-2">
+        <input
+          className="border-b-2 border-blue-500 p-2 flex-1 focus:outline-none focus:border-black-500"
+          placeholder="Add a new todo..."
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}//update title state on input change
+          onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+        />
+        <button className="px-4  bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors duration-200 py-2 border" onClick={handleAdd}>
+          Add
+        </button>
+      </div>
+
+      {/* Filter */}
+      <div className="flex gap-2  items-center justify-center ">
+        {(["all", "active", "completed"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => dispatch(setFilter(f))}
+            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors duration-200 ${filter === f ? "bg-blue-500 text-white shadow-sm" : ""}`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {/* List */}
+      {isLoading && <p>Loading…</p>}
+      {isError && <p className="text-red-600">Failed to load todos.</p>}
+        {filtered.length === 0 && !isLoading && <p className="text-gray-600 text-center">No todos.</p>}
+        {/* Each todo item  the map function iterates over the filtered todos list and renders each one */}
+      <ul className="space-y-2">
+        {filtered.map((t) => (
+          <li key={t.id} className="flex items-center justify-between bg-white border-b border-l-2 border-blue-100 p-2 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={t.completed}
+                onChange={() => handleToggle(t.id, t.completed)}
+                 className="accent-black"
+              />
+              {editingId === t.id ? (
+                <input
+                  className="border-b border-blue-400  p-1 focus:outline-none"
+                  value={editingTitle}
+                  onChange={(e) => setEditingTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSaveEdit()}
+                  autoFocus
+                />
+              ) : (
+                <span className={t.completed ? "line-through text-gray-500" : ""}>
+                  {t.title}
+                </span>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              {editingId === t.id ? (
+                <button className="px-2 border" onClick={handleSaveEdit}>
+                  Save
+                </button>
+              ) : (
+                <button className="px-2 border text-sm text-white bg-blue-500 rounded-lg hover:bg-blue-600 transition-colors" onClick={() => handleStartEdit(t.id, t.title)}>
+                  Edit
+                </button>
+              )}
+              <button className="px-2 py-1 border rounded-sm text-grey-600
+              hover:bg-red-400
+              transition-colors
+              hover:text-white"
+               onClick={() => handleDelete(t.id)}>
+                Delete
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </main>
   );
 }
